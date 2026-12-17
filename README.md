@@ -1,6 +1,6 @@
 <h1 align="center">
   <br>
-  <a href="https://github.com/robotshell/ipFlip"><img src="https://i.ibb.co/placeholder/ipflip.png" alt="ipFlip" style="width:100%"></a>
+  <a href="https://github.com/robotshell/ipFlip"><img src="ipflip.png" alt="ipFlip" style="width:100%"></a>
 </h1>
 
 # ipFlip
