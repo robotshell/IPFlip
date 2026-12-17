@@ -309,7 +309,11 @@ def main():
                 results.append(entry)
                 if (confirmed or args.all) and host not in printed:
                     printed.add(host)
-                    print(host, flush=True)
+                    if args.silent or not sys.stdout.isatty():
+                        print(host, flush=True)
+                    else:
+                        target = ", ".join(entry["in_scope"]) or ", ".join(ips)
+                        print(f"{host} {DIM}->{RESET} {target}" if target else host, flush=True)
     except KeyboardInterrupt:
         warn("interrupted")
 
@@ -319,9 +323,16 @@ def main():
         good(f"{len(confirmed)} in-scope domain(s) out of {len(results)} candidate(s)")
 
     if args.output:
-        data = confirmed if not args.all else sorted(printed)
+        rows = sorted((e for e in results if e["domain"] in printed), key=lambda e: e["domain"])
+        lines = []
+        for e in rows:
+            if args.silent:
+                lines.append(e["domain"])
+            else:
+                target = ", ".join(e["in_scope"]) or ", ".join(e["resolved_ips"])
+                lines.append(f"{e['domain']} -> {target}" if target else e["domain"])
         with open(args.output, "w", encoding="utf-8") as fh:
-            fh.write("\n".join(data) + "\n")
+            fh.write("\n".join(lines) + "\n")
         if not args.silent:
             info(f"saved to {args.output}")
     if args.json:
