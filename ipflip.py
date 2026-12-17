@@ -173,6 +173,28 @@ def forward_ips(host):
     return ips
 
 
+def normalize_input(entry):
+    entry = re.sub(r"^https?://", "", entry.strip()).split("/")[0]
+    entry = entry.split(":")[0]
+    return clean_host(entry)
+
+
+def load_values(value):
+    if os.path.isfile(value):
+        with open(value, encoding="utf-8") as fh:
+            return [l.strip() for l in fh if l.strip() and not l.startswith("#")]
+    return [v.strip() for v in value.split(",") if v.strip()]
+
+
+def read_domains(value):
+    domains = {}
+    for raw in load_values(value):
+        host = normalize_input(raw)
+        if host:
+            domains.setdefault(host, set()).add("input")
+    return domains
+
+
 def read_entries(args):
     entries = []
     if args.ip:
@@ -201,6 +223,7 @@ def parse_args():
     )
     p.add_argument("-i", "--ip", help="single ip or cidr")
     p.add_argument("-l", "--list", help="file with one ip or cidr per line")
+    p.add_argument("-d", "--domains", help="filter mode: a subdomain, a file or a comma list to check against the scope")
     p.add_argument("--tls-ports", type=parse_ports, default=[443, 8443], help="tls ports to read certs from (default 443,8443)")
     p.add_argument("--no-verify", action="store_true", help="don't forward-confirm domains against the scope")
     p.add_argument("-a", "--all", action="store_true", help="also print unconfirmed candidates")
@@ -240,22 +263,28 @@ def main():
     if not scope:
         fail("no valid ip in scope")
     scope_set = set(scope)
-    if not args.silent:
-        info(f"{len(scope)} ip(s) in scope, gathering candidates")
 
     candidates = {}
-    try:
-        with ThreadPoolExecutor(max_workers=args.threads) as pool:
-            futures = [pool.submit(gather, ip, args.tls_ports) for ip in scope]
-            for future in as_completed(futures):
-                _, found = future.result()
-                for host, sources in found.items():
-                    candidates.setdefault(host, set()).update(sources)
-    except KeyboardInterrupt:
-        warn("interrupted")
-
-    if not args.silent:
-        info(f"{len(candidates)} candidate domain(s), confirming scope")
+    if args.domains:
+        candidates = read_domains(args.domains)
+        if not candidates:
+            fail("no valid subdomain to check")
+        if not args.silent:
+            info(f"{len(scope)} ip(s) in scope, checking {len(candidates)} subdomain(s)")
+    else:
+        if not args.silent:
+            info(f"{len(scope)} ip(s) in scope, gathering candidates")
+        try:
+            with ThreadPoolExecutor(max_workers=args.threads) as pool:
+                futures = [pool.submit(gather, ip, args.tls_ports) for ip in scope]
+                for future in as_completed(futures):
+                    _, found = future.result()
+                    for host, sources in found.items():
+                        candidates.setdefault(host, set()).update(sources)
+        except KeyboardInterrupt:
+            warn("interrupted")
+        if not args.silent:
+            info(f"{len(candidates)} candidate domain(s), confirming scope")
 
     results = []
     printed = set()
