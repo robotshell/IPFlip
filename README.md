@@ -69,7 +69,7 @@ python3 ipflip.py -i TARGET [options]
 -r, --resolvers R       comma separated resolvers or a file (default system)
 -T, --threads N         concurrent workers (default 100)
 --timeout SECONDS       dns and tls timeout (default 3)
--o, --output FILE       save domains to a file
+-o, --output FILE       save results to a text file (domain -> ip, or bare domains with -s)
 --json FILE             save full results to a json file
 -s, --silent            print only domains
 -v, --version           show version
@@ -81,10 +81,15 @@ A single range
 python3 ipflip.py -i 198.51.100.0/24
 ```
  
-A scope file, fast resolvers, save the domains
+A scope file, fast resolvers, save the domains with their IPs
 ```bash
 python3 ipflip.py -l scope.txt -r 1.1.1.1,8.8.8.8 -o domains.txt
 ```
+- -o → Saves `domain -> ip` lines, the same mapping shown in the terminal
+ 
+- Add -s to save bare domains instead, ready to pipe into another tool
+ 
+- --json → Saves the full detail: sources, resolved IPs and scope match per domain
  
 Keep the full detail as JSON
 ```bash
@@ -118,11 +123,17 @@ python3 ipflip.py -i 198.51.100.10 -a
  
 [*] 254 ip(s) in scope, gathering candidates
 [*] 47 candidate domain(s), confirming scope
-app.target.com
-api.target.com
-vpn.target.com
+app.target.com -> 198.51.100.10
+api.target.com -> 198.51.100.11
+vpn.target.com -> 198.51.100.23
  
 [+] 3 in-scope domain(s) out of 47 candidate(s)
+```
+ 
+In a terminal each domain is shown with the in-scope IP it resolves to. When the output is piped or redirected, or with `-s`, only the bare domains are printed so it stays pipe-friendly:
+ 
+```bash
+python3 ipflip.py -l scope.txt -d subdomains.txt | httpx -silent
 ```
  
 With `--json` each domain carries its sources and resolved IPs:
